@@ -10,7 +10,14 @@ for key, value in {"$GODOT_PROJECT_NAME": "Quem Sou Eu", "$GODOT_HEAD_INCLUDE": 
     shell = shell.replace(key, value)
 open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(shell)
 # Motor falso: só o suficiente para o shell não quebrar.
-open(os.path.join(out, "index.js"), "w").write("window.Engine=function(){};Engine.getMissingFeatures=function(){return ['motor de teste']};Engine.prototype.startGame=function(){return new Promise(function(){})};")
+open(os.path.join(out, "index.js"), "w").write("""
+window.Engine = function() {};
+Engine.getMissingFeatures = function() { return []; };
+Engine.prototype.startGame = function() {
+    if (!new URLSearchParams(location.search).has('holdBoot')) return Promise.resolve();
+    return new Promise(resolve => { window.qseTestFinishBoot = resolve; });
+};
+""")
 # Motor (wasm) igual entre versões, como no jogo real; o pacote (pck) muda a cada versão.
 open(os.path.join(out, "index.wasm"), "wb").write(bytes(range(256)) * 16)
 open(os.path.join(out, "index.pck"), "wb").write(os.urandom(8192))

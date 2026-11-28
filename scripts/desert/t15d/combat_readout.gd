@@ -2,9 +2,13 @@ extends Control
 ## Indicadores pequenos apenas para inimigos próximos: vida real e preparação real.
 var phase: Node3D
 var _font: FontFile
+var _full_pip: StyleBoxFlat
+var _empty_pip: StyleBoxFlat
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = preload("res://assets/desert/phase01/interface.ttf")
+	_full_pip = _pip_style(Color("#e1b56c"))
+	_empty_pip = _pip_style(Color(0.05,0.09,0.13,0.8))
 func _process(_delta: float) -> void: queue_redraw()
 func _draw() -> void:
 	if not is_instance_valid(phase) or phase.completed or phase._respawning: return
@@ -17,7 +21,7 @@ func _draw() -> void:
 		var point := camera.unproject_position(head)
 		for pip in range(enemy.readout_pips):
 			var rect := Rect2(point+Vector2(pip*9-3,-3)*unit,Vector2(6,4)*unit)
-			draw_style_box(_pip_style(Color("#e1b56c") if pip < enemy.health else Color(0.05,0.09,0.13,0.8)),rect)
+			draw_style_box(_full_pip if pip < enemy.health else _empty_pip,rect)
 		if enemy._windup > 0:
 			var center := point+Vector2(0,-20)*unit
 			draw_circle(center,10*unit,Color("#45292a"))

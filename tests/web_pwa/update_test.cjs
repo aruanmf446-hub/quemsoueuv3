@@ -12,7 +12,13 @@ const server=http.createServer((req,res)=>{let url=new URL(req.url,'http://local
 });return;}send(res,body,type);});
 let checks=0;function check(ok,msg){assert.ok(ok,msg);checks++;console.log('PASS',msg);}
 (async()=>{assemble('update-a');await new Promise(r=>server.listen(8176,'127.0.0.1',r));const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});try{
-const ctx=await browser.newContext(),page=await ctx.newPage(),base='http://localhost:8176';await page.clock.install();await page.goto(base+game);await page.waitForFunction(()=>navigator.serviceWorker.controller&&window.qseUpdates?.getState().current==='update-a',null,{timeout:20000});
+const ctx=await browser.newContext(),page=await ctx.newPage(),base='http://localhost:8176';await page.clock.install();await page.goto(base+game+'?holdBoot=1');
+await page.waitForFunction(()=>window.qseTestFinishBoot&&window.qseUpdates);
+await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+await page.clock.runFor(1000);
+check(await page.locator('#boot').isVisible()&&!requests.some(x=>x.startsWith(game+'version.json?')), 'cold boot does not start the PWA download, even on focus');
+await page.evaluate(()=>{history.replaceState(null, '', location.pathname);window.qseTestFinishBoot();});
+await page.waitForFunction(()=>navigator.serviceWorker.controller&&window.qseUpdates?.getState().current==='update-a',null,{timeout:20000});
 await page.evaluate(async()=>{localStorage.setItem('test-session','preserved');await new Promise((resolve,reject)=>{const req=indexedDB.open('qse-test-saves',1);req.onupgradeneeded=()=>req.result.createObjectStore('saves');req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction('saves','readwrite');tx.objectStore('saves').put('saved-deck','deck');tx.oncomplete=()=>{req.result.close();resolve();};};});});
 const wasmCount=()=>requests.filter(x=>x.startsWith(game+'index.wasm?')).length;const initialWasm=wasmCount();
 await page.clock.runFor(100);

@@ -3,6 +3,7 @@ const Campaign=preload("res://scripts/desert/t15d/campaign_progress.gd")
 
 
 func _ready() -> void:
+	max_content_width = STANDARD_CONTENT_WIDTH
 	super._ready()
 	heading.text = tr("Meu perfil")
 	services.profile.changed.connect(_refresh_visible)

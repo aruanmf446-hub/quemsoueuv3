@@ -6,6 +6,7 @@ var _report_busy := false
 
 
 func _ready() -> void:
+	max_content_width = STANDARD_CONTENT_WIDTH
 	super._ready()
 	visibility_changed.connect(func() -> void:
 		if not is_visible_in_tree():

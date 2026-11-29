@@ -1,6 +1,6 @@
 extends SceneTree
 ## Capturas do PERFIL iPHONE (área segura já descontada): lobby, Novidades (e Resgatar) e
-## todas as rotas. Simula o iPhone com --iphone (base 1280x720), sem navegador.
+## todas as rotas. Simula o iPhone com --iphone (base 1200x675), sem navegador.
 ## Uso: --script res://tests/iphone/capture_iphone.gd -- <pasta> <LxA> [rotas,separadas]
 ## Tamanhos úteis (pt) com o aparelho deitado: 16e 750x353, 15/16 Pro Max 814x393, SE 667x359.
 const ROUTES := ["account", "profile", "skins", "duel", "deck_library", "friends", "settings", "wallet", "story", "music"]
@@ -62,6 +62,9 @@ func _run() -> void:
 		for i in 3: await process_frame
 	for route: String in ROUTES:
 		if not only.is_empty() and not only.has(route): continue
+		if route == "wallet" and not ReleaseFeatures.COMMERCE_ENABLED:
+			print("SKIPPED wallet: comércio desativado")
+			continue
 		nav.open(route, {})
 		await _settle(nav, route)
 		await _shot(args[0], route + "_" + tag)

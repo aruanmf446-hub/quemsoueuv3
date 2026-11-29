@@ -81,6 +81,13 @@ func _run() -> void:
 		_audit("%s lobby" % model[0])
 		for route: String in ROUTES:
 			nav.open(route, {})
+			if route == "wallet" and not ReleaseFeatures.COMMERCE_ENABLED:
+				await process_frame
+				checks += 1
+				if nav.get("_active") != null or not nav.get("_history").is_empty():
+					failures += 1
+					print("IPHONE_FAIL %s abriu carteira com comércio desativado" % model[0])
+				continue
 			await _settle(nav, route)
 			for i in 3: await process_frame
 			# Tela que não carrega (erro de script) não pode passar em branco.

@@ -120,10 +120,24 @@ func _run() -> void:
 		await settle()
 		check(route() == ["story", "duel", "deck_library"][index], "CTA opens route %d" % index)
 		check(not hero.visible, "hero hidden on internal screen")
+		if index < 2:
+			var header: Container = nav._active.get_node("Margin/Column/Header")
+			check(player.get_parent() == header, "music player shares the screen header")
+			if index == 0 and player.is_visible_in_tree():
+				var title_rect := (header.get_node("Title") as Control).get_global_rect()
+				check(not title_rect.intersects(player.get_global_rect()), "music player leaves the story heading clear")
+				check(root.get_visible_rect().encloses(player.get_global_rect()), "music transport fits in the viewport")
+				var was_paused: bool = music.paused
+				await click(player._buttons[1])
+				check(music.paused != was_paused and route() == "story", "music transport accepts clicks in the story header")
+				player._buttons[1].grab_focus()
+				await key(KEY_SPACE)
+				check(music.paused == was_paused, "music transport accepts keyboard input in the story header")
 		var elapsed: float = hero._elapsed
 		await settle(0.2)
 		check(is_equal_approx(elapsed, hero._elapsed), "autoplay paused on internal screen")
 		await back()
+		check(player.get_parent() == menu, "music player returns to its lobby position")
 	if ReleaseFeatures.COMMERCE_ENABLED and ReleaseFeatures.COSMETIC_EXTRAS_ENABLED:
 		for shortcut: String in ["HeroCoins", "HeroEmotes"]:
 			var button: Button = hero.get_node(shortcut)

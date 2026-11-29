@@ -8,7 +8,13 @@ var _claim_busy := false
 var _owned_pulled := false
 var _report_dialog: Control
 var _report_busy := false
+const CARD_GAP := 16.0
+const CARD_MIN_WIDTH := 196.0
+const CARD_MAX_WIDTH := 224.0
+const DECK_DESCRIPTION_WIDTH := 1080.0
+const CARD_READER_WIDTH := 1200.0
 const TABS := ["Descobrir", "Populares", "Recentes", "Favoritos", "Meus Decks"]
+@onready var _library_scroll: ScrollContainer = $Margin/Column/Scroll
 var _query := ""
 var _tab := "Descobrir"
 var _deck: Dictionary = {}
@@ -19,6 +25,8 @@ var _search: LineEdit
 var _results: VBoxContainer
 var _tabs: Array[Button] = []
 var _grid: GridContainer
+var _deck_description: Label
+var _reader_row: HBoxContainer
 var _reader_image: TextureRect
 var _reader_previous: Button
 var _reader_next: Button
@@ -88,6 +96,7 @@ func _ready() -> void:
 		_update_results())
 	$Margin/Column/Header.add_child(_search)
 	resized.connect(_layout_changed)
+	_library_scroll.resized.connect(_fit_deck_content)
 	_picker = ImagePicker.new()
 	_picker.name = "ImagePicker"
 	add_child(_picker)
@@ -140,7 +149,9 @@ func render() -> void:
 	_render_library()
 
 func _physical_size() -> Vector2:
-	return size / PlayerUI.unit(self)
+	var logical := size / PlayerUI.unit(self)
+	logical.x = minf(logical.x, max_content_width)
+	return logical
 
 func _compact() -> bool:
 	return _physical_size().y < 600
@@ -168,7 +179,8 @@ func _layout_changed() -> void:
 	if not is_equal_approx(_refresh_width, width):
 		_refresh_width = width
 		if _view == "library": _fit_tiles()
-		elif is_instance_valid(_grid): _fit_grid()
+		elif _view == "review": _fit_grid()
+		else: _fit_deck_content()
 
 func _page(title: String, view: String) -> void:
 	var footer := get_node_or_null("Margin/Column/DeckEditorActions")
@@ -176,7 +188,10 @@ func _page(title: String, view: String) -> void:
 		footer.get_parent().remove_child(footer)
 		footer.queue_free()
 	_view = view
+	max_content_width = STANDARD_CONTENT_WIDTH if view in ["library", "deck", "reader"] else INF
 	_grid = null
+	_deck_description = null
+	_reader_row = null
 	PlayerUI.clear(body)
 	banner.hide()
 	heading.text = title
@@ -1538,25 +1553,32 @@ func _render_deck(item: Dictionary) -> void:
 		metadata.add_child(report)
 	var credit := _data_text(tr("Criado por %s") % str(item.creator) if item.get("community",false) else (str(item.creator) if not str(item.creator).is_empty() else "Autoria não informada"),20,PlayerUI.MUTED)
 	credit.name="DeckCreator"
-	metadata.add_child(credit)
-	metadata.add_child(_text("%d cartas  ·  A–Z" % item.count, 16, PlayerUI.MUTED))
-	if not str(item.category).is_empty(): metadata.add_child(_data_text(item.category, 16))
+	_add_metadata_text(metadata, credit)
+	_add_metadata_text(metadata, _text("%d cartas · A–Z" % item.count, 18, PlayerUI.MUTED))
+	if not str(item.category).is_empty():
+		_add_metadata_text(metadata, _data_text(item.category, 18))
 	for tag: String in item.tags: metadata.add_child(PlayerUI.pill(tag, "available"))
-	if not str(item.age_rating).is_empty(): metadata.add_child(_text(str(TranslationServer.translate("Classificação: ")) + str(item.age_rating), 16))
-	if not str(item.description).is_empty(): body.add_child(_data_text(item.description, 18, PlayerUI.MUTED))
+	if not str(item.age_rating).is_empty():
+		_add_metadata_text(metadata, _text(str(TranslationServer.translate("Classificação: ")) + str(item.age_rating), 18))
+	var description := _format_deck_description(str(item.description))
+	if not description.is_empty():
+		_deck_description = _data_text(description, 20, PlayerUI.MUTED)
+		_deck_description.name = "DeckDescriptionText"
+		_deck_description.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		body.add_child(_deck_description)
 	for warning: String in item.content_warnings: body.add_child(_data_text(warning, 16, PlayerUI.GOLD))
 	_grid = GridContainer.new()
 	_grid.name = "CardGallery"
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_grid.add_theme_constant_override("h_separation", 16)
-	_grid.add_theme_constant_override("v_separation", 16)
+	_grid.add_theme_constant_override("h_separation", int(CARD_GAP))
+	_grid.add_theme_constant_override("v_separation", int(CARD_GAP))
 	body.add_child(_grid)
 	for i in range(item.cards.size()):
 		var entry: Dictionary = item.cards[i]
 		var button := _action("", _render_card.bind(i))
 		button.name = "Card_" + str(entry.id).get_file()
 		button.tooltip_text = str(entry.name)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.size_flags_horizontal = Control.SIZE_FILL
 		var margin := MarginContainer.new()
 		margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.add_child(margin)
@@ -1569,7 +1591,7 @@ func _render_deck(item: Dictionary) -> void:
 		image.name = "CardImage"
 		image.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(image)
-		var name_label := _data_text(entry.name, 16 if _compact() else 18)
+		var name_label := _data_text(entry.name, 20)
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		name_label.custom_minimum_size.y = 42
 		name_label.max_lines_visible = 2
@@ -1578,20 +1600,62 @@ func _render_deck(item: Dictionary) -> void:
 		_grid.add_child(button)
 	_fit_grid()
 	if _grid.get_child_count() > 0: _focus.call_deferred(_grid.get_child(0))
-	$Margin/Column/Scroll.set_deferred("scroll_vertical", _gallery_scroll)
+	_library_scroll.set_deferred("scroll_vertical", _gallery_scroll)
 	_reveal()
+
+func _add_metadata_text(row: HFlowContainer, label: Label) -> void:
+	var font := get_theme_default_font()
+	var font_size := label.get_theme_font_size("font_size")
+	if UIScale.is_iphone(): font_size = maxi(font_size, UIScale.IPHONE_MIN_FONT)
+	label.custom_minimum_size.x = minf(280.0, ceilf(font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x))
+	label.size_flags_horizontal = Control.SIZE_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(label)
+
+func _format_deck_description(value: String) -> String:
+	var emphasis := RegEx.create_from_string("\\*\\*([^*\\n]+)\\*\\*")
+	var lines := PackedStringArray()
+	for line in emphasis.sub(value, "$1", true).split("\n", false):
+		var plain := ""
+		var missing_pictogram := false
+		for character in line:
+			var code := character.unicode_at(0)
+			if missing_pictogram and code in [0xFE0F, 0xFE0E, 0x200D]:
+				continue
+			# Font fallbacks can report emoji coverage even when the Web renderer shows a square.
+			missing_pictogram = (code >= 0x1F000 and code <= 0x1FAFF) or code == 0x2728
+			if not missing_pictogram:
+				plain += character
+		plain = plain.strip_edges()
+		if not plain.is_empty(): lines.append(plain)
+	return "\n".join(lines)
 
 func _fit_grid() -> void:
 	if not is_instance_valid(_grid): return
-	if _view=="review":
-		_grid.columns=clampi(floori((_physical_size().x-480)/130),2,8)
+	if _view == "review":
+		_grid.columns = clampi(floori((_physical_size().x - 480) / 130), 2, 8)
+	elif _view == "deck":
+		_fit_deck_content()
+
+func _fit_deck_content() -> void:
+	if not _view in ["deck", "reader"]: return
+	var margin: MarginContainer = $Margin
+	var frame_width := _physical_size().x - margin.get_theme_constant("margin_left") - margin.get_theme_constant("margin_right")
+	var scroll_width := minf(frame_width, _library_scroll.size.x)
+	if _view == "reader":
+		if is_instance_valid(_reader_row):
+			_reader_row.custom_minimum_size.x = minf(CARD_READER_WIDTH, scroll_width)
 		return
-	var available := _physical_size().x - (56 if _compact() else 96)
-	_grid.columns = clampi(floori((available + 16) / (148 if _compact() else 236)), 1, 6)
-	var width := floorf((available - (_grid.columns - 1) * 16) / _grid.columns)
-	var image_height := (width - 16.0) / CardFramer.LIBRARY_ASPECT
+	if not is_instance_valid(_grid): return
+	# Reserve the scrollbar even before auto mode shows it, avoiding a reflow at the threshold.
+	var available := maxf(1.0, scroll_width - _library_scroll.get_v_scroll_bar().get_combined_minimum_size().x - 4.0)
+	if is_instance_valid(_deck_description):
+		_deck_description.custom_minimum_size.x = minf(DECK_DESCRIPTION_WIDTH, available)
+	_grid.columns = clampi(floori((available + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)), 1, mini(8, maxi(1, _grid.get_child_count())))
+	var width := minf(CARD_MAX_WIDTH, floorf((available - (_grid.columns - 1) * CARD_GAP) / _grid.columns))
+	var image_height := maxf(0.0, width - 16.0) / CardFramer.LIBRARY_ASPECT
 	for button: Control in _grid.get_children():
-		button.custom_minimum_size = Vector2(width, image_height + 62)
+		button.custom_minimum_size = Vector2(width, image_height + 62.0)
 	_refit_margin.call_deferred()
 
 func _render_card(index: int) -> void:
@@ -1606,17 +1670,19 @@ func _render_card(index: int) -> void:
 	var entry: Dictionary = entries[index]
 	_page(str(entry.name), "reader")
 	var row := PlayerUI.row(body)
+	_reader_row = row
 	row.name = "CardReader"
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 24 if not _compact() else 16)
+	row.add_theme_constant_override("separation", 24)
 	_reader_image = _image(entry.image)
 	_reader_image.name = "FullCardImage"
 	_reader_image.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_reader_image.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_reader_image.size_flags_stretch_ratio = 1.4
+	_reader_image.size_flags_stretch_ratio = 1.1
 	row.add_child(_reader_image)
 	var info := PlayerUI.column(row)
-	info.custom_minimum_size.x = 240 if _compact() else 340
+	info.custom_minimum_size.x = 300
 	info.size_flags_stretch_ratio = 1.0
 	info.add_child(_text("CARTA %02d / %02d" % [index + 1, entries.size()], 12, PlayerUI.GOLD))
 	info.add_child(_data_text(str(_deck.name), 18, PlayerUI.MUTED))
@@ -1626,8 +1692,7 @@ func _render_card(index: int) -> void:
 	info.add_child(scroll)
 	var description := _data_text(str(entry.description) if not str(entry.description).is_empty() else "Descrição ainda não disponível.", 18, PlayerUI.TEXT if not str(entry.description).is_empty() else PlayerUI.MUTED)
 	scroll.add_child(description)
-	var controls := PlayerUI.row(info)
-	controls.add_theme_constant_override("separation", 10)
+	var controls := PlayerUI.flow(info)
 	_reader_previous = _action("‹ Anterior", _render_card.bind(index - 1))
 	_reader_previous.name = "PreviousCard"
 	_reader_previous.disabled = index == 0
@@ -1639,7 +1704,8 @@ func _render_card(index: int) -> void:
 	_reader_gallery = _action("Voltar à galeria", func() -> void: handle_back())
 	_reader_gallery.name = "ReturnToGallery"
 	PlayerUI.style_back(_reader_gallery)
-	info.add_child(_reader_gallery)
+	controls.add_child(_reader_gallery)
+	_fit_deck_content()
 	_focus.call_deferred(_reader_gallery)
 	_reveal()
 

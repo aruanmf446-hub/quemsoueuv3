@@ -48,7 +48,9 @@ func run() -> void:
 		var caption: Panel = carousel._front.get_node("Caption")
 		var needed := label.get_line_count()*label.get_line_height()
 		check(float(needed) <= label.size.y+1.0,"legenda completa quadro %d (%dpx <= %.0fpx)" % [index+1,needed,label.size.y])
-		check(label.global_position.y+needed <= carousel._story_next.global_position.y+2,"legenda não cobre Próximo quadro %d" % (index+1))
+		var caption_text := Rect2(label.global_position, Vector2(label.size.x, needed))
+		check(not caption_text.intersects(carousel._story_next.get_global_rect()),
+			"legenda e botão Próximo ocupam áreas distintas no quadro %d" % (index+1))
 		check(Rect2(Vector2.ZERO,root.get_visible_rect().size).encloses(carousel._story_next.get_global_rect()),"ação dentro da tela quadro %d" % (index+1))
 		var art: Texture2D = carousel._front.get_node("Image").texture
 		check(art is AtlasTexture if entries[index].has("atlas_region") else (art != null and not art is AtlasTexture),"arte corresponde ao arquivo/região do quadro %d" % (index+1))

@@ -1552,6 +1552,7 @@ func _exit_tree() -> void:
 
 func _set_battle_layout(enabled: bool) -> void:
 	_battle_layout = enabled
+	max_content_width = INF if enabled else STANDARD_CONTENT_WIDTH
 	$Margin/Column/Header.visible = not enabled
 	$Margin/Column/Scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if enabled else ScrollContainer.SCROLL_MODE_AUTO
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL if enabled else Control.SIZE_FILL

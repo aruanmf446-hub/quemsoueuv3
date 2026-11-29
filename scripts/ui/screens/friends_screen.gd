@@ -28,6 +28,7 @@ var _request_message := ""
 
 
 func _ready() -> void:
+	max_content_width = STANDARD_CONTENT_WIDTH
 	manages_own_scale = true
 	super._ready()
 	heading.text = tr("Amizades")
@@ -96,8 +97,7 @@ func _fit() -> void:
 	var margin: MarginContainer = $Margin
 	margin.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	margin.scale = Vector2.ONE * factor
-	margin.position = Vector2.ZERO
-	margin.size = size / factor
+	_fit_content_margin()
 	for side in ["left", "right"]: margin.add_theme_constant_override("margin_" + side, 16 if compact else 28)
 	margin.add_theme_constant_override("margin_top", 8 if compact else 16)
 	margin.add_theme_constant_override("margin_bottom", 10 if compact else 22)

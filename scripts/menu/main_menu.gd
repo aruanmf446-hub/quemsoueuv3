@@ -17,6 +17,7 @@ var _hero_carousel: Control
 var _coin_return_order := ""
 var _coin_return_opening := false
 var _current_route := ""
+var _now_playing: Control
 
 
 func _ready() -> void:
@@ -67,7 +68,8 @@ func _ready() -> void:
 	composition.name = "LobbyComposition"
 	add_child(composition)
 	# Mini player das músicas do menu: no celular é o único controle (sem F6–F9).
-	add_child(preload("res://scripts/audio/now_playing.gd").new())
+	_now_playing = preload("res://scripts/audio/now_playing.gd").new()
+	add_child(_now_playing)
 	_news_button = Button.new()
 	_news_button.name = "NewsButton"
 	_news_button.text = "NOVIDADES"
@@ -82,7 +84,7 @@ func _ready() -> void:
 	_hero_carousel = preload("res://scripts/menu/hero_carousel.gd").new()
 	add_child(_hero_carousel)
 	# Keep the actual interactive music player painted ABOVE the hero artwork.
-	move_child(_hero_carousel, get_node("NowPlaying").get_index())
+	move_child(_hero_carousel, _now_playing.get_index())
 	_hero_carousel.connect("route_requested", _hero_route_selected)
 	_hero_carousel.connect("news_requested", _open_news)
 	_rewards_changed()
@@ -413,14 +415,16 @@ func _route_changed(route: String) -> void:
 	# Keep the original 3D scene paused when the illustrated hero takes over.
 	$LobbyArea/Stage/Viewport/World.process_mode = Node.PROCESS_MODE_INHERIT if show_legacy_stage else Node.PROCESS_MODE_DISABLED
 	if is_instance_valid(_news_button): _news_button.visible = show_legacy_stage
-	# Lobby: player normal. Telas internas: versão mini no canto (some em sala/partida).
-	var now_playing := get_node_or_null("NowPlaying")
-	# Mini nas rotas existentes; Mata-Mata usa aviso transitório no rodapé.
+	# O cabeçalho reserva espaço real para o player nos menus que o exibem.
 	const MINI_ROUTES := ["duel", "friends", "profile", "wallet", "story", "music"]
-	if now_playing != null:
-		now_playing.set_suppressed(not route.is_empty() and not MINI_ROUTES.has(route))
-		now_playing.set_duel_notice(route == "duel")
-		now_playing.set_mini(not route.is_empty())
+	if is_instance_valid(_now_playing):
+		var header: Container
+		if route in MINI_ROUTES and is_instance_valid(_navigation._active):
+			header = _navigation._active.get_node_or_null("Margin/Column/Header") as Container
+		_now_playing.set_header(header)
+		_now_playing.set_suppressed(not route.is_empty() and header == null)
+		_now_playing.set_duel_notice(route == "duel")
+		_now_playing.set_mini(header != null)
 	if route.is_empty(): _maybe_show_news.call_deferred()
 	_publish_update_safety(route)
 

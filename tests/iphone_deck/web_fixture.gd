@@ -67,7 +67,7 @@ func _run() -> void:
 		services.rewards.client=fake
 		await services.rewards.refresh()
 		await _i18n_screen("lobby")
-	elif mode in ["guest_decks", "reward_history", "duel_batch"]:
+	elif mode in ["guest_decks", "reward_history", "duel_batch", "diva_pop"]:
 		await _i18n_screen(mode)
 	elif mode=="commerce_entrypoints":
 		await _i18n_screen("lobby")
@@ -254,11 +254,16 @@ func _i18n_screen(screen: String) -> void:
 			ui._generating=true
 			for entry: Dictionary in CharacterCatalog.load_entries(): ui._paths[str(entry.id)]="res://assets/portraits/"+str(entry.id)+".png"
 			ui.open("el_fuego")
-		"library", "official_cards":
+		"library", "official_cards", "diva_pop":
 			ui=load("res://scenes/player/deck_library.tscn").instantiate()
 			add_child(ui)
 			ui.show_screen()
-			if screen=="official_cards": ui._render_deck(preload("res://scripts/decks/deck_library_catalog.gd").find_deck("lendas_urbanas"))
+			if screen in ["official_cards", "diva_pop"]:
+				var deck_id := "diva_pop" if screen == "diva_pop" else "lendas_urbanas"
+				var deck := preload("res://scripts/decks/deck_library_catalog.gd").find_deck(deck_id)
+				if screen == "diva_pop":
+					deck.description = "Prepare-se para entrar no universo das maiores estrelas do pop! 🎤✨\n\nEm **Diva Pop**, cada carta traz um ícone da música mundial reinventado em animação 3D. Dos grandes sucessos aos visuais que marcaram gerações, o desafio é descobrir quem está por trás de cada personagem.\n\n**Você consegue reconhecer todos os artistas e grupos?**"
+				ui._render_deck(deck)
 		"skins":
 			ui=load("res://scenes/skins/skins_panel.tscn").instantiate()
 			add_child(ui)

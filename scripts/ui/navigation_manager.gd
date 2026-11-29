@@ -164,9 +164,9 @@ func _display(route: String, params: Dictionary, animate := true) -> void:
 			tween.tween_property(margin, "modulate:a", 1.0, FADE_IN)
 	# Estado inicial aplicado já, não no primeiro passo do tween: sem um quadro "piscando".
 	if margin != null:
-		var rest := margin.position
-		margin.position = rest + Vector2(0, SLIDE)
-		tween.tween_property(margin, "position", rest, FADE_IN)
+		var rest := margin.position.y
+		margin.position.y = rest + SLIDE
+		tween.tween_property(margin, "position:y", rest, FADE_IN)
 	if shown.has_method("animate_in"): shown.animate_in()
 	tween.chain().tween_callback(func() -> void:
 		_reset(shown)
@@ -197,7 +197,7 @@ func _leave(screen: PlayerScreen) -> void:
 			under_margin.modulate.a = 0.0
 			tween.tween_property(under_margin, "modulate:a", 1.0, FADE_IN - 0.02).set_delay(0.03)
 	if margin != null:
-		tween.tween_property(margin, "position", margin.position + Vector2(0, SLIDE * 0.6), FADE_OUT)
+		tween.tween_property(margin, "position:y", margin.position.y + SLIDE * 0.6, FADE_OUT)
 	tween.chain().tween_callback(func() -> void:
 		if screen != _active: screen.hide()
 		_reset(screen)
@@ -209,7 +209,7 @@ func _leave(screen: PlayerScreen) -> void:
 ## Guarda onde a moldura da tela descansa, para qualquer animação interrompida voltar ao lugar.
 func _motion(screen: PlayerScreen, easing: Tween.EaseType) -> Tween:
 	var margin := screen.get_node_or_null("Margin") as Control
-	if margin != null: screen.set_meta("nav_rest", margin.position)
+	if margin != null: screen.set_meta("nav_rest", margin.position.y)
 	var tween := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(easing)
 	screen.set_meta("nav_motion", tween)
 	return tween
@@ -231,7 +231,7 @@ func _reset(screen: PlayerScreen) -> void:
 	if margin != null:
 		margin.modulate.a = 1.0
 		if screen.has_meta("nav_rest"):
-			margin.position = screen.get_meta("nav_rest")
+			margin.position.y = screen.get_meta("nav_rest")
 			screen.remove_meta("nav_rest")
 	_set_frame_alpha(screen, 1.0)
 	screen.modulate.a = 1.0

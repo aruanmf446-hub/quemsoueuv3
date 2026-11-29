@@ -93,6 +93,7 @@ var _sfx: Node
 
 
 func _ready() -> void:
+	max_content_width = STANDARD_CONTENT_WIDTH
 	manages_own_scale = true
 	super._ready()
 	_make_icons()
@@ -278,8 +279,7 @@ func _adapt() -> void:
 	var margin: MarginContainer = $Margin
 	margin.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	margin.scale = Vector2.ONE * factor
-	margin.position = Vector2.ZERO
-	margin.size = logical
+	_fit_content_margin()
 	for side in ["left", "right"]: margin.add_theme_constant_override("margin_" + side, 18 if compact else 48)
 	margin.add_theme_constant_override("margin_top", 10 if compact else 26)
 	margin.add_theme_constant_override("margin_bottom", 10 if compact else 30)

@@ -53,7 +53,7 @@ func _run() -> void:
 		navigation.open(state if state in ["skins", "friends", "profile", "wallet", "story", "music"] else "story")
 	await settle(1.0)
 	var report := {"fixture": state, "setup": setup, "route": navigation.get("_history"), "iphone": UIScale.is_iphone(), "logical_size": [menu.size.x, menu.size.y], "buttons": [], "player_overlaps": [], "scrolls": []}
-	var player := menu.get_node("NowPlaying") as Control
+	var player: Control = menu._now_playing
 	var viewport := Rect2(Vector2.ZERO, menu.size)
 	for control: Control in menu.find_children("*", "Control", true, false):
 		if not control.is_visible_in_tree() or player.is_ancestor_of(control): continue
@@ -65,7 +65,7 @@ func _run() -> void:
 			report.scrolls.append({"path": str(control.get_path()), "overflow": maxf(0, bar.max_value - bar.page), "height": control.size.y})
 		if control is Label:
 			rect.size.x = minf(rect.size.x, control.get_theme_font("font").get_string_size(control.text, HORIZONTAL_ALIGNMENT_LEFT, -1, control.get_theme_font_size("font_size")).x)
-		if player.visible and (control is BaseButton or control is Label) and rect.intersects(player.get_global_rect()):
+		if player.is_visible_in_tree() and (control is BaseButton or control is Label) and rect.intersects(player.get_global_rect()):
 			report.player_overlaps.append(str(control.get_path()))
 	JavaScriptBridge.eval("window.qseLayoutReport=" + JSON.stringify(report) + ";window.qseLayoutReady=true")
 	if state == "selection":

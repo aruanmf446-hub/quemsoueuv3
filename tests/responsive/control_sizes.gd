@@ -27,6 +27,7 @@ func sample(id: String, control: Control, font: Control = null, fixed_width := t
 	check(bounds.encloses(control.get_global_rect()), id + " dentro da tela")
 
 func shot(id: String) -> void:
+	if DisplayServer.get_name() == "headless": return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(folder + "/" + id + "_%dx%d.png" % [root.size.x, root.size.y])
 
@@ -45,7 +46,7 @@ func _run() -> void:
 		nav.back()
 		await frames()
 	check(not UIScale.is_compact() and UIScale.unit_for(root) == 1.0, "escala única preservada")
-	for dims in [Vector2i(1920,1080), Vector2i(1280,720), Vector2i(844,390), Vector2i(640,360)]:
+	for dims in [Vector2i(1920,1080), Vector2i(1917,827), Vector2i(1280,720), Vector2i(844,390), Vector2i(640,360)]:
 		root.size = dims
 		await frames()
 		measurements[str(root.size)] = {}
@@ -74,6 +75,11 @@ func _run() -> void:
 					await process_frame
 			var back := screen.get_node("Margin/Column/Header/Back") as Button
 			sample(route + "/back", back, back)
+			if route in ["friends", "settings", "profile", "duel"]:
+				var margin := screen.get_node("Margin") as Control
+				var content := margin.get_rect()
+				check(content.size.x <= PlayerScreen.STANDARD_CONTENT_WIDTH + 1.0, route + " limita a largura do conteúdo")
+				check(absf(content.get_center().x - screen.size.x * 0.5) < 1.0, route + " centraliza o conteúdo")
 			if route == "deck_library":
 				var cover := screen.find_child("FeaturedBanner", true, false) as Control
 				check(cover.size.y >= 440, "capa com altura real, sem formato de faixa fina")

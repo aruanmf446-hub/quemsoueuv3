@@ -13,6 +13,8 @@ var parameters: Dictionary = {}
 ## Telas que cuidam do próprio layout compacto (escala e tamanhos) ficam fora do
 ## ajuste automático abaixo.
 var manages_own_scale := false
+const STANDARD_CONTENT_WIDTH := 1672.0
+var max_content_width := INF
 
 func _ready() -> void:
 	PlayerUI.apply_theme(self)
@@ -39,8 +41,7 @@ func _adapt_scale() -> void:
 	var compact := size.y / factor < 600.0
 	margin.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	margin.scale = Vector2.ONE * factor
-	margin.position = Vector2.ZERO
-	margin.size = size / factor
+	_fit_content_margin()
 	for side in ["left", "right"]: margin.add_theme_constant_override("margin_" + side, 20 if compact else 40)
 	margin.add_theme_constant_override("margin_top", 16 if compact else 28)
 	margin.add_theme_constant_override("margin_bottom", 16 if compact else 28)
@@ -56,8 +57,17 @@ func _refit_margin() -> void:
 	if not is_inside_tree(): return
 	var margin: MarginContainer = $Margin
 	if is_zero_approx(margin.anchor_right):
-		margin.set_deferred("size", size / margin.scale)
-		margin.set_deferred("position", Vector2.ZERO)
+		_fit_content_margin.call_deferred()
+
+
+## Limita a composição em telas largas, preservando o fundo de largura total.
+func _fit_content_margin() -> void:
+	if not is_inside_tree(): return
+	var margin: MarginContainer = $Margin
+	var logical := size / margin.scale
+	logical.x = minf(logical.x, max_content_width)
+	margin.size = logical
+	margin.position.x = maxf(0.0, (size.x - margin.size.x * margin.scale.x) * 0.5)
 
 
 func show_screen(params: Dictionary = {}) -> void:

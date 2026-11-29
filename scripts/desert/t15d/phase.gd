@@ -839,6 +839,7 @@ func apply_control_scheme() -> void:
 		_touch_pad.queue_redraw()
 	if is_instance_valid(_hud):_hud.apply_control_scheme()
 func _sync_resources() -> void:
+	if is_instance_valid(_touch_pad): _touch_pad.refresh_resources()
 	if is_instance_valid(_hud): _hud.update_resources(_player)
 	if _run_ready:_save_active_run.call_deferred()
 func _on_player_health_changed(_current: int, _maximum: int) -> void:
@@ -1271,12 +1272,11 @@ func _update_troops() -> void:
 	var district := clampi(int((_player.position.x-float(_phase.player_spawn[0]))/float(_phase.length)*8),0,7)
 	if _wave_gates.has(district): return
 	var gate := float(_phase.districts[district].start)+18.0
+	if _player.position.x < gate+28.0 or _troops.get_child_count() >= 8 or _elapsed-_last_wave<0.65: return
 	var support := Layout.floor_at(_phase,gate)
 	if support.is_empty():
 		_wave_gates[district] = true
 		return
-	var gate_y := float(support.height)
-	if _player.position.x < gate+28.0: return
 	var safe := false
 	for platform: Dictionary in _phase.platforms:
 		if platform.kind == "ground" and gate > float(platform.span_start)+4 and gate < float(platform.span_end)-4: safe = true
@@ -1285,7 +1285,6 @@ func _update_troops() -> void:
 		return
 	var count: int = _wave_gates.get("pending",0)
 	var desired: int = [2,3,3,4,4,4,5,5,6,6][_order-1]
-	if _troops.get_child_count() >= 8 or _elapsed-_last_wave<0.65: return
 	var wave_x := gate-count*1.1
 	var wave_floor := Layout.floor_at(_phase,wave_x)
 	if wave_floor.is_empty() or wave_x<float(wave_floor.left)+0.6 or wave_x>float(wave_floor.right)-0.6:

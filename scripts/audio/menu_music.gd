@@ -290,9 +290,7 @@ func _leave_menu() -> void:
 	_inside = false
 	_menu = null
 	_preferences = null
-	if _web_request != null: _web_request.cancel_request()
-	_web_loading = ""
-	_web_wanted = {}
+	_cancel_web_download()
 	_stop()
 
 func _restore() -> void:
@@ -361,7 +359,22 @@ func _web_url(path: String) -> String:
 	var base := str(JavaScriptBridge.eval("new URL('.', window.location.href).href", true))
 	return base + "music/" + "/".join(parts)
 
+func _cancel_web_download() -> void:
+	if _web_request != null and not _web_loading.is_empty():
+		# Godot can already have queued completion for this request.
+		_web_request.request_completed.disconnect(_web_loaded)
+		_web_request.cancel_request()
+		_web_request.queue_free()
+		_web_request = null
+	_web_loading = ""
+	_web_wanted = {}
+
 func _fetch_web(track: Dictionary, position: float) -> void:
+	var id := str(track.id)
+	if _web_loading == id:
+		_web_wanted = {"track": track.duplicate(true), "position": position}
+		return
+	_cancel_web_download()
 	_web_wanted = {"track": track.duplicate(true), "position": position}
 	if _web_request == null:
 		_web_request = HTTPRequest.new()
@@ -373,8 +386,7 @@ func _fetch_web(track: Dictionary, position: float) -> void:
 		_web_request.timeout = 60.0
 		add_child(_web_request)
 		_web_request.request_completed.connect(_web_loaded)
-	if not _web_loading.is_empty(): return
-	_web_loading = str(track.id)
+	_web_loading = id
 	if _web_request.request(_web_url(str(track.audio))) != OK:
 		_web_loading = ""
 		_web_wanted = {}
@@ -416,9 +428,8 @@ func _play(track: Dictionary, position: float = 0.0) -> void:
 		if not _web_cache.has(str(track.id)):
 			_fetch_web(track, position)
 			return
-		# A cached previous/preview selection supersedes any still-downloading track.
-		# Its late HTTP completion must not hijack the explicit new selection.
-		_web_wanted = {}
+		# Cached manual selections also release the bandwidth of a pending track.
+		_cancel_web_download()
 		stream = _web_cache[str(track.id)]
 	else:
 		stream = load(track.audio) as AudioStream

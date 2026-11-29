@@ -4,16 +4,17 @@ extends Control
 ## Fica oculto quando nenhuma faixa está liberada no catálogo.
 const FONT := preload("res://assets/desert/phase01/interface.ttf")
 const GOLD := Color("#f2c76e")
-const INK := Color(0.03, 0.05, 0.10, 0.92)
+const PROGRESS_INTERVAL := 0.05
+const DUEL_NOTICE_SECONDS := 5.0
 var _music: Node
 var _cover: TextureRect
 var _kicker: Label
 var _title: Label
 var _category: Label
 var _buttons: Array[Button] = []
-var _icons := ["prev", "toggle", "next"]
-var _time := 0.0
-var _compact := false
+var _surface: StyleBoxFlat
+var _progress_elapsed := 0.0
+var _progress_width := 0.0
 var _font: FontFile
 var _shown_id := ""
 var _suppressed := false
@@ -23,11 +24,13 @@ var _duel_notice := false
 var _notice_left := 0.0
 var _last_in_room := false
 var _slide_tween: Tween
-const DUEL_NOTICE_SECONDS := 5.0
 
 func _ready() -> void:
 	name = "NowPlaying"
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_surface = StyleBoxFlat.new()
+	_surface.bg_color = Color(0.035, 0.05, 0.065, 0.9)
+	_surface.set_corner_radius_all(4)
 	_font = FONT.duplicate() as FontFile
 	_font.multichannel_signed_distance_field = true
 	_cover = TextureRect.new()
@@ -58,7 +61,6 @@ func _ready() -> void:
 		_buttons.append(button)
 	_music = get_node_or_null("/root/MenuMusic")
 	if _music != null:
-		_music.track_changed.connect(func(_track: Dictionary) -> void: _refresh())
 		_music.state_changed.connect(_refresh)
 	var menu := get_parent() as Control
 	if menu != null: menu.resized.connect(_layout)
@@ -129,7 +131,7 @@ func _refresh() -> void:
 	_category.text = category if artist.is_empty() else artist + "  •  " + category
 	var cover := str(track.get("cover", ""))
 	_cover.texture = load(cover) as Texture2D if not cover.is_empty() and ResourceLoader.exists(cover, "Texture2D") else null
-	for button in _buttons: button.queue_redraw()
+	_buttons[1].queue_redraw()
 	# Troca de faixa entra deslizando, como o aviso de música dos jogos de futebol.
 	var id := str(track.get("id", ""))
 	if id != _shown_id and not id.is_empty():
@@ -143,7 +145,7 @@ func _refresh() -> void:
 		var target := position
 		position.x += 40.0
 		_slide_tween.tween_property(self, "position:x", target.x, 0.35)
-	queue_redraw()
+	_update_progress()
 
 func _process(delta: float) -> void:
 	var in_room := _in_room()
@@ -154,23 +156,26 @@ func _process(delta: float) -> void:
 		_notice_left = maxf(0.0, _notice_left - delta)
 		if _notice_left <= 0.0: hide()
 		elif _notice_left < 0.25: modulate.a = _notice_left / 0.25
-	if not visible: return
-	_time += delta
+	if not is_visible_in_tree(): return
+	_progress_elapsed += delta
+	if _progress_elapsed < PROGRESS_INTERVAL: return
+	_progress_elapsed = 0.0
+	_update_progress()
+
+func _update_progress() -> void:
+	var length: float = _music.track_length() if is_instance_valid(_music) else 0.0
+	var share := clampf(_music.playback_position() / length, 0.0, 1.0) if length > 0.0 else 0.0
+	var width := roundf(share * maxf(0.0, size.x - 40.0))
+	if width == _progress_width: return
+	_progress_width = width
 	queue_redraw()
 
-## Restrained surface and playback progress.
 func _draw() -> void:
-	var h := size.y
-	draw_style_box(_music_surface(), Rect2(Vector2.ZERO, size))
-	# Progresso da faixa.
+	draw_style_box(_surface, Rect2(Vector2.ZERO, size))
 	if is_instance_valid(_music):
-		var length: float = _music.track_length()
-		var share := clampf(_music.playback_position() / length, 0.0, 1.0) if length > 0.0 else 0.0
-		var left := 20.0
-		var right := size.x - 20.0
-		var y := h - 8.0
-		draw_line(Vector2(left, y), Vector2(right, y), Color(1, 1, 1, 0.15), 3.0)
-		draw_line(Vector2(left, y), Vector2(lerpf(left, right, share), y), GOLD, 3.0)
+		var start := Vector2(20.0, size.y - 8.0)
+		draw_line(start, Vector2(size.x - 20.0, start.y), Color(1, 1, 1, 0.15), 3.0)
+		draw_line(start, start + Vector2(_progress_width, 0.0), GOLD, 3.0)
 
 func _draw_icon(button: Button, index: int) -> void:
 	var c := button.size * 0.5
@@ -224,10 +229,5 @@ func _layout() -> void:
 	custom_minimum_size = size
 	# Mata-Mata: inferior direito. Demais mini: posição superior original.
 	position = Vector2(menu.size.x - size.x - 24, 16) if _mini and not _duel_notice else Vector2(menu.size.x - size.x - 24, menu.size.y - size.y - 24)
+	_update_progress()
 	queue_redraw()
-
-func _music_surface() -> StyleBoxFlat:
-	var surface := StyleBoxFlat.new()
-	surface.bg_color = Color(0.035, 0.05, 0.065, 0.9)
-	surface.set_corner_radius_all(4)
-	return surface

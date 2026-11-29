@@ -12,7 +12,19 @@ const server=http.createServer((req,res)=>{let url=new URL(req.url,'http://local
 });return;}send(res,body,type);});
 let checks=0;function check(ok,msg){assert.ok(ok,msg);checks++;console.log('PASS',msg);}
 (async()=>{assemble('update-a');await new Promise(r=>server.listen(8176,'127.0.0.1',r));const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});try{
-const ctx=await browser.newContext(),page=await ctx.newPage(),base='http://localhost:8176';await page.clock.install();await page.goto(base+game);await page.waitForFunction(()=>navigator.serviceWorker.controller&&window.qseUpdates?.getState().current==='update-a',null,{timeout:20000});
+const ctx=await browser.newContext(),page=await ctx.newPage(),base='http://localhost:8176';await page.clock.install();await page.goto(base+game+'?holdBoot=1');
+await page.waitForFunction(()=>window.qseTestFinishBoot&&window.qseUpdates);
+await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+await page.clock.runFor(1000);
+check(await page.locator('#boot').isVisible()&&!requests.some(x=>x.startsWith(game+'version.json?')), 'cold boot does not start the PWA download, even on focus');
+hold=true;
+await page.evaluate(()=>{history.replaceState(null, '', location.pathname);window.qseTestFinishBoot();});
+await page.waitForFunction(()=>qseUpdates.getState().status==='current');
+check(await page.locator('#qse-update').isHidden(), 'preparing the first offline cache does not announce a new version');
+for(let i=0;i<200&&!held.length;i++)await new Promise(r=>setTimeout(r,20));
+check(held.length===1,'the PWA prepares the first offline cache after boot');
+hold=false;held.splice(0).forEach(fn=>fn());
+await page.waitForFunction(()=>navigator.serviceWorker.controller&&window.qseUpdates?.getState().current==='update-a',null,{timeout:20000});
 await page.evaluate(async()=>{localStorage.setItem('test-session','preserved');await new Promise((resolve,reject)=>{const req=indexedDB.open('qse-test-saves',1);req.onupgradeneeded=()=>req.result.createObjectStore('saves');req.onerror=()=>reject(req.error);req.onsuccess=()=>{const tx=req.result.transaction('saves','readwrite');tx.objectStore('saves').put('saved-deck','deck');tx.oncomplete=()=>{req.result.close();resolve();};};});});
 const wasmCount=()=>requests.filter(x=>x.startsWith(game+'index.wasm?')).length;const initialWasm=wasmCount();
 await page.clock.runFor(100);

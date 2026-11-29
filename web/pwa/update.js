@@ -97,7 +97,7 @@
           watch(reg.installing);
         }
         state.ready = !!reg.waiting;
-        if (reg.installing) emit('downloading');
+        if (reg.installing && (external || state.current !== state.latest)) emit('downloading');
         else emit(state.ready ? 'ready' : (state.current === state.latest ? 'current' : 'downloading'));
       } catch (_) { emit(navigator.onLine === false ? 'offline' : 'error'); }
       finally { clearTimeout(timer); checking = null; }
@@ -203,8 +203,15 @@
     const node = document.getElementById(id); if (node) node.addEventListener('click', action);
   }
   if (!external) {
-    check();
-    const resume = () => { if (document.visibilityState === 'visible' && Date.now()-lastCheck > 3000) check(); };
+    // O instalador do PWA pode baixar outro PCK e WASM. Preserve a banda do boot.
+    if (document.getElementById('boot')) {
+      window.addEventListener('qse-boot-finished', check, {once: true});
+    } else {
+      check();
+    }
+    const resume = () => {
+      if (!document.getElementById('boot') && document.visibilityState === 'visible' && Date.now()-lastCheck > 3000) check();
+    };
     window.addEventListener('focus', resume);
     window.addEventListener('pageshow', resume);
     window.addEventListener('online', resume);

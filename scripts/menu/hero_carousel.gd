@@ -14,10 +14,12 @@ const SLIDES := [
 const TABS := ["HISTÓRIA", "MATA-MATA", "PERSONAGENS", "BIBLIOTECA", "AMIZADES", "AJUSTES"]
 var using_art := false
 var _slide := 0
+var _styled_slide := -1
 var _layers: Array[Control] = []
 var _tabs: Array[Button] = []
 var _dots: Array[Button] = []
 var _actions: Array[Button] = []
+var _rotation_buttons: Array[Button] = []
 var _logo: TextureRect
 var _previous: Button
 var _next: Button
@@ -92,6 +94,7 @@ func _ready() -> void:
 	_emotes = _button("EMOTES", "HeroEmotes")
 	_emotes.visible = ReleaseFeatures.COSMETIC_EXTRAS_ENABLED
 	_emotes.pressed.connect(func() -> void: route_requested.emit("emotes"))
+	_rotation_buttons.assign(_tabs + _dots + _actions + [_previous, _next, _news, _friends])
 	resized.connect(_relayout)
 	get_parent().get_node("Navigation").route_changed.connect(_route_changed)
 	_hide_original_lobby()
@@ -270,9 +273,14 @@ func _tab_selected(index: int) -> void:
 		5: route_requested.emit("settings")
 
 func _update_selection() -> void:
-	for index in range(_tabs.size()): PlayerUI.style_hero_button(_tabs[index], false, index == [0, 1, 3][_slide])
-	for index in range(_dots.size()):
-		_dots[index].add_theme_color_override("font_color", GOLD if index == _slide else Color("87878c"))
+	if _styled_slide != _slide:
+		var slide_tabs := [0, 1, 3]
+		if _styled_slide >= 0:
+			PlayerUI.style_hero_button(_tabs[slide_tabs[_styled_slide]])
+		PlayerUI.style_hero_button(_tabs[slide_tabs[_slide]], false, true)
+		for index in range(_dots.size()):
+			_dots[index].add_theme_color_override("font_color", GOLD if index == _slide else Color("87878c"))
+		_styled_slide = _slide
 	for index in range(_actions.size()): _actions[index].disabled = _changing or index != _slide
 
 func _switch_slide(direction: int) -> void:
@@ -305,7 +313,7 @@ func _process(delta: float) -> void:
 	if not using_art or not visible or not _focused or _pressing or _changing or not _route.is_empty(): return
 	if is_instance_valid(get_parent().get("_nickname_modal")): return
 	if get_parent().has_node("NewsOverlay"): return
-	for button in _tabs + _dots + _actions + [_previous, _next, _news, _friends]:
+	for button in _rotation_buttons:
 		if button.is_pressed(): return
 	_elapsed += delta
 	if _elapsed >= SLIDE_SECONDS: _switch_slide(1)

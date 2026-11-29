@@ -59,8 +59,9 @@ func _ready() -> void:
 	_progress.add_theme_stylebox_override("fill",fill)
 	add_child(_progress)
 	_progress.hide()
-	get_viewport().size_changed.connect(_layout_progress)
-	_layout_progress()
+	# A barra acompanha o status no topo, fora da caixa de texto do cartão.
+	_progress.position = Vector2(32, 58)
+	_progress.size = Vector2(300, 10)
 
 func begin(path: String, callback: Callable, is_opening := false) -> void:
 	opening = is_opening
@@ -104,11 +105,6 @@ func begin(path: String, callback: Callable, is_opening := false) -> void:
 	_error_panel.hide()
 	_begin_read.call_deferred(_ticket)
 
-func _layout_progress() -> void:
-	if not is_instance_valid(_progress):return
-	var size:=get_viewport().get_visible_rect().size
-	_progress.position=Vector2(size.x*0.25,size.y-48)
-	_progress.size=Vector2(size.x*0.5,10)
 func _update_progress() -> void:
 	_progress.value=100.0*_completed_reads/maxi(_total_reads,1)
 

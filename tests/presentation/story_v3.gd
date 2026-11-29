@@ -62,6 +62,9 @@ func run() -> void:
 	loading.begin("res://scenes/desert/phase_01.tscn",func(packed: PackedScene) -> void: result.opened=true; result.packed=packed)
 	await frames(3)
 	check(loading._story_mode and loading._carousel.cards.size() == 8,"história aparece durante o carregamento da fase")
+	var loading_caption: Panel = loading._carousel._front.get_node("Caption")
+	check(loading._progress.get_global_rect().end.y < loading_caption.get_global_rect().position.y,
+		"barra de carregamento fica acima da legenda")
 	check(not result.opened,"não abre gameplay antes da leitura")
 	check(loading._carousel._timer.is_stopped(),"temporizador da abertura anterior é cancelado ao entrar na história")
 	await create_timer(2.3).timeout

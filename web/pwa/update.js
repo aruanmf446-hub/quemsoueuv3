@@ -97,7 +97,7 @@
           watch(reg.installing);
         }
         state.ready = !!reg.waiting;
-        if (reg.installing) emit('downloading');
+        if (reg.installing && (external || state.current !== state.latest)) emit('downloading');
         else emit(state.ready ? 'ready' : (state.current === state.latest ? 'current' : 'downloading'));
       } catch (_) { emit(navigator.onLine === false ? 'offline' : 'error'); }
       finally { clearTimeout(timer); checking = null; }

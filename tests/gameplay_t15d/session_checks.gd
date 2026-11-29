@@ -19,17 +19,19 @@ func run() -> void:
 	current_scene = phase
 	await frames(30)
 	player = phase._player
+	# A primeira lição pausa a árvore. Conclua-a antes de exercitar a partida.
+	phase._first_use.dismiss()
 	# Regras atuais: a derrota pausa a fase e abre o painel; nada acontece sozinho.
 	player.fall_out()
 	for step in range(150):
 		if phase._session.opened and phase._session._death: break
 		await physics_frame
-	check(paused and phase._respawning and player.is_dead,"derrota pausa a fase e espera a escolha do jogador")
+	check(paused and phase._respawning and player.is_dead and phase._session.opened and phase._session._death,"derrota pausa a fase e espera a escolha do jogador")
 	await frames(120)
 	check(player.is_dead and phase._session.opened,"sem escolha, o personagem não reaparece sozinho")
 	phase._respawn_at_checkpoint()
 	await frames(10)
-	check(not paused and not phase._respawning and not player.is_dead and player.health == 3,"voltar ao checkpoint conclui o retorno uma única vez com vida 3")
+	check(not paused and not phase._respawning and not player.is_dead and player.health == 3,"sem checkpoint salvo, voltar reinicia a fase com vida cheia")
 	player.fall_out()
 	await frames(10)
 	phase._restart_level()
@@ -41,10 +43,12 @@ func run() -> void:
 	check(player.position.x > -6 and not player.is_dead and not phase._session.opened,"recomeçar cancela a derrota antiga sem painel tardio")
 	var pad = phase._touch_pad
 	await frames(3)
-	pad._press(4,pad._areas[1].get_center())
+	pad._press(4,pad._base)
+	pad._drag(4,pad._base + Vector2.RIGHT * pad._radius)
+	check(pad._stick_finger == 4 and Input.is_action_pressed("move_right"),"joystick sustenta a direção antes da perda de foco")
 	phase.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await frames(5)
-	check(paused and not Input.is_action_pressed("move_right") and pad._held.is_empty(),"perda de foco pausa e libera dedos/direção")
+	check(paused and not Input.is_action_pressed("move_right") and pad._held.is_empty() and pad._stick_finger == null,"perda de foco pausa e libera dedos/direção")
 	phase._resume()
 	await frames(3)
 	check(not paused and not phase._session.opened,"voltar do foco não deixa overlay ou pausa presos")
@@ -97,10 +101,10 @@ func run() -> void:
 	await frames(2)
 	phase._pause()
 	await frames(120)
-	check(is_instance_valid(enemy),"pausa suspende também a remoção do Cactus derrotado")
+	check(enemy.get_parent() == phase._troops,"pausa mantém o Cactus derrotado no cenário")
 	phase._resume()
 	await frames(110)
-	check(not is_instance_valid(enemy),"retomar libera a remoção do Cactus derrotado")
+	check(enemy.get_parent() == phase._reserve and not enemy.visible,"retomar devolve o Cactus derrotado à reserva")
 	phase._pause()
 	phase._restart_level()
 	await frames(20)

@@ -15,6 +15,7 @@ func run() -> void:
 	var nav: NavigationManager=menu.get_node("Navigation")
 	nav.back()
 	await settle()
+	check(not nav.is_processing(),"navigation_watchdog_sleeps_when_idle")
 	for index in range(20):
 		nav.open("settings")
 		await settle()
@@ -29,7 +30,7 @@ func run() -> void:
 	var screen: PlayerScreen=nav.get("_active")
 	(screen.get_meta("nav_motion") as Tween).kill()
 	await settle(2.2)
-	check(not nav.get("_busy") and screen.visible,"cancelled_tween_recovers")
+	check(not nav.get("_busy") and screen.visible and not nav.is_processing(),"cancelled_tween_recovers")
 	nav.back()
 	await settle()
 	nav.open("settings")

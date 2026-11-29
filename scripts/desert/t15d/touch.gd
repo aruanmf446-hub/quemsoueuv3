@@ -2,12 +2,14 @@ extends Control
 ## Controles de toque: joystick à esquerda (andar e agachar) e botões de pulo, ataque e
 ## defesa à direita. Multitoque real e alvos em pixels físicos; não depende da emulação de mouse.
 const Icons = preload("res://scripts/desert/t15d/resource_icons.gd")
+const ABILITIES := ["rupture", "amber", "dash"]
 const ACTIONS := ["move_left", "move_right", "crouch", "defend", "attack", "jump", "rupture", "amber", "dash"]
 ## _areas segue ACTIONS: as três primeiras são zonas do joystick (esquerda, direita, baixo).
 var _areas: Array[Rect2] = []
 var _held := {}
 var actor: Node
 var _last_pixels := Vector2i.ZERO
+var _last_viewport_size := Vector2.ZERO
 var _base := Vector2.ZERO
 var _radius := 1.0
 var _buttons := {}
@@ -27,9 +29,15 @@ static func task_area(screen: Vector2) -> Rect2:
 func _ready() -> void:
 	PlayerUI.apply_theme(self)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_resize_controls()
+func _resize_controls() -> void:
+	_last_pixels = get_window().size
+	_last_viewport_size = get_viewport_rect().size
 	visible = _wanted()
+	if not visible: release_all()
 	_layout()
-	_drawn_origin=_base
+	_drawn_origin = _base
+	queue_redraw()
 func _wanted() -> bool:
 	return preload("res://scripts/desert/t15d/control_scheme.gd").touch_enabled()
 func _layout() -> void:
@@ -42,7 +50,7 @@ func _layout() -> void:
 	var jump := Vector2(screen.x-radius-30*unit, screen.y-radius-28*unit)
 	_buttons = {"jump": [jump, radius], "attack": [jump+Vector2(-gap, 0), radius], "defend": [jump+Vector2(0, -gap), radius]}
 	for index in range(3):
-		var kind: String = ["rupture","amber","dash"][index]
+		var kind: String = ABILITIES[index]
 		if is_instance_valid(actor) and actor.discovered.has(kind):
 			_buttons[kind] = [jump+Vector2(-gap*(index+2),0),radius]
 	var half := _radius*0.55
@@ -84,19 +92,26 @@ func _draw() -> void:
 			if is_instance_valid(actor):
 				var font := get_theme_font("font","Label")
 				draw_string(font,point+Vector2(radius*0.45,radius*0.95),str(actor.charges(resource_kind)),HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color.WHITE)
-func _process(delta: float) -> void:
-	var pixels := get_window().size
-	if pixels != _last_pixels:
-		_last_pixels = pixels
-		visible = _wanted()
-		if not visible: release_all()
-		_layout()
-		_drawn_origin = _base
-	_layout()
-	var follow := 1.0-exp(-delta*22.0)
-	_knob = _knob.lerp(_stick, follow)
-	_drawn_origin = _drawn_origin.lerp(_stick_origin if _stick_finger != null else _base, 1.0-exp(-delta*14.0))
+func refresh_resources() -> void:
+	if is_instance_valid(actor):
+		for kind: String in ABILITIES:
+			if actor.discovered.has(kind) != _buttons.has(kind):
+				_layout()
+				break
 	queue_redraw()
+
+func _process(delta: float) -> void:
+	if get_window().size != _last_pixels or get_viewport_rect().size != _last_viewport_size:
+		_resize_controls()
+	if not is_visible_in_tree(): return
+	var target_origin := _stick_origin if _stick_finger != null else _base
+	if _knob == _stick and _drawn_origin == target_origin: return
+	_knob = _knob.lerp(_stick, 1.0-exp(-delta*22.0))
+	_drawn_origin = _drawn_origin.lerp(target_origin, 1.0-exp(-delta*14.0))
+	if _knob.distance_squared_to(_stick) < 0.00001: _knob = _stick
+	if _drawn_origin.distance_squared_to(target_origin) < 0.0625: _drawn_origin = target_origin
+	queue_redraw()
+
 func _input(event: InputEvent) -> void:
 	if not visible: return
 	if event is InputEventScreenTouch:
@@ -122,12 +137,14 @@ func _press(index: int, point: Vector2) -> void:
 	var action := _button_at(point)
 	if not action.is_empty():
 		_held[index] = action
+		queue_redraw()
 		Input.action_press(action)
 		_virtual(action,1.0)
 		get_viewport().set_input_as_handled()
 		return
 	if _stick_finger == null and _in_stick_zone(point):
 		_stick_finger = index
+		queue_redraw()
 		_stick_origin = _base if point.distance_to(_base) <= _radius*1.3 else point
 		_drag(index, point)
 		get_viewport().set_input_as_handled()
@@ -159,6 +176,7 @@ func _drag(index: int, point: Vector2) -> void:
 func _release(index: int) -> void:
 	if _stick_finger != null and _stick_finger == index:
 		_stick_finger = null
+		queue_redraw()
 		_stick = Vector2.ZERO
 		for action in _stick_actions.keys():
 			if not _held.values().has(action):
@@ -169,6 +187,7 @@ func _release(index: int) -> void:
 	if not _held.has(index): return
 	var action: String = _held[index]
 	_held.erase(index)
+	queue_redraw()
 	if not _held.values().has(action) and not _stick_actions.has(action):
 		Input.action_release(action)
 		_virtual(action,0.0)

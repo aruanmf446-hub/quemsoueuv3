@@ -22,6 +22,7 @@ var _error_dialog: AcceptDialog
 
 
 func _ready() -> void:
+	set_process(false)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_routes = PlayerContracts.read_json("res://data/ui/routes.json").get("routes", {})
@@ -80,7 +81,6 @@ func open(route: String, params: Dictionary = {}) -> void:
 	_lock()
 	if not _screens.has(route):
 		# Primeira abertura carrega a cena: mostra o véu antes, para o toque ter resposta.
-		_lock()
 		veil = await LoadingVeil.begin(get_tree(),"Carregando…",self)
 		if load_generation != _load_generation:
 			veil.finish()
@@ -247,10 +247,12 @@ func _set_frame_alpha(screen: PlayerScreen, alpha: float) -> void:
 func _lock() -> void:
 	_busy = true
 	_locked_at = Time.get_ticks_msec()
+	set_process(true)
 
 func _unlock() -> void:
 	_busy = false
 	_locked_at = 0
+	set_process(false)
 	_drain_pending.call_deferred()
 
 func _drain_pending() -> void:

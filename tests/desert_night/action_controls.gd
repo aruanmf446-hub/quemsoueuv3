@@ -33,6 +33,7 @@ func run() -> void:
 	var player: Node3D = phase._player
 	player._invulnerable = 999
 	for index in range(3): player.restore_charge("amber")
+	check(phase._touch_pad._buttons.has("amber"),"descoberta atualiza os controles de toque mesmo ocultos")
 	var defense: Button = phase._hud._action_buttons.defense
 	mouse(defense,true)
 	await frames(3)
@@ -43,7 +44,6 @@ func run() -> void:
 	player.is_defending = false
 	player.restore_charge("defense")
 	phase._touch_pad.visible = true
-	phase._touch_pad._layout()
 	var touch := InputEventScreenTouch.new()
 	touch.index = 7
 	touch.position = phase._touch_pad._buttons.defend[0]
